@@ -4,6 +4,7 @@ import ProtectedRoute from './routes/ProtectedRoute'
 import PublicRoute from './routes/PublicRoute'
 import SignIn from './pages/SignIn'
 import SignUp from './pages/SignUp'
+import DemoGuide from './pages/DemoGuide'
 import Dashboard from './pages/Dashboard'
 import EmployeeForm from './pages/EmployeeForm'
 import EmployeeDetails from './pages/EmployeeDetails'
@@ -18,6 +19,7 @@ export default function App() {
           <Route path="/signin" element={<SignIn />} />
           <Route path="/signup" element={<SignUp />} />
         </Route>
+        <Route path="/demo" element={<DemoGuide />} />
         <Route element={<ProtectedRoute />}>
           <Route path="/" element={<Dashboard />} />
           <Route path="/employees/new" element={<EmployeeForm mode="create" />} />

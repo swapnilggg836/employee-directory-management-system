@@ -1,19 +1,44 @@
-import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { Eye, EyeOff } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Eye, EyeOff, KeyRound, Info } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import AuthLayout from '../components/auth/AuthLayout'
 import { extractApiError, isValidEmail } from '../utils/errorUtils'
 import toast from 'react-hot-toast'
 import '../styles/auth.css'
 
+const DEMO_CREDENTIALS = {
+  email: 'demo@example.com',
+  password: 'Demo@1234',
+}
+
 export default function SignIn() {
   const { signIn } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
   const [form, setForm] = useState({ email: '', password: '', rememberMe: false })
   const [errors, setErrors] = useState({})
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
+
+  useEffect(() => {
+    if (location.state?.prefillDemo) {
+      setForm((prev) => ({
+        ...prev,
+        email: DEMO_CREDENTIALS.email,
+        password: DEMO_CREDENTIALS.password,
+      }))
+    }
+  }, [location.state])
+
+  const handleFillDemo = () => {
+    setForm((prev) => ({
+      ...prev,
+      email: DEMO_CREDENTIALS.email,
+      password: DEMO_CREDENTIALS.password,
+    }))
+    setErrors({})
+  }
 
   const validate = () => {
     const errs = {}
@@ -126,6 +151,36 @@ export default function SignIn() {
           {loading ? 'Signing in...' : 'Sign In'}
         </button>
       </form>
+
+      <div className="demo-box" aria-label="Demo login credentials">
+        <div className="demo-box-header">
+          <span className="demo-box-title">
+            <KeyRound size={15} /> Demo Workspace Login
+          </span>
+          <Link to="/demo" className="demo-guide-link">
+            <Info size={14} /> Role Guide
+          </Link>
+        </div>
+        <div className="demo-cred-row">
+          <span>Email:</span>
+          <code>{DEMO_CREDENTIALS.email}</code>
+        </div>
+        <div className="demo-cred-row">
+          <span>Password:</span>
+          <code>{DEMO_CREDENTIALS.password}</code>
+        </div>
+        <p className="demo-note">
+          Each user gets a private workspace (no separate Admin or Employee login roles).
+        </p>
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm btn-full"
+          onClick={handleFillDemo}
+        >
+          Use Demo Account
+        </button>
+      </div>
+
       <p className="auth-switch">
         Don&apos;t have an account? <Link to="/signup">Create one</Link>
       </p>

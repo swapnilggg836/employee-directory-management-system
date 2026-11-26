@@ -33,6 +33,15 @@ describe('SignIn Form', () => {
     expect(screen.getByLabelText(/email address/i)).toBeInTheDocument()
     expect(screen.getByLabelText(/^password$/i)).toBeInTheDocument()
     expect(screen.getByLabelText(/remember me/i)).toBeInTheDocument()
+    expect(screen.getByText('demo@example.com')).toBeInTheDocument()
+    expect(screen.getByText('Demo@1234')).toBeInTheDocument()
+  })
+
+  it('prefills demo credentials when Use Demo Account is clicked', () => {
+    renderSignIn()
+    fireEvent.click(screen.getByRole('button', { name: /use demo account/i }))
+    expect(screen.getByLabelText(/email address/i)).toHaveValue('demo@example.com')
+    expect(screen.getByLabelText(/^password$/i)).toHaveValue('Demo@1234')
   })
 
   it('shows validation errors on empty submit', async () => {
