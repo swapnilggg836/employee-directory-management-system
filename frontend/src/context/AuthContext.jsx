@@ -1,57 +1,73 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
-import { getCurrentUser, signIn as apiSignIn, signUp as apiSignUp } from '../api/authApi'
+import {
+  adminLogin as apiAdminLogin,
+  employeeLogin as apiEmployeeLogin,
+  getCurrentUser,
+  workspaceLogin as apiWorkspaceLogin,
+} from '../api/authApi'
 
 export const AuthContext = createContext(null)
 
-/**
- * AuthProvider stores the JWT in localStorage for this development-oriented build.
- * Production note: localStorage is accessible to JavaScript (XSS risk); migrate to
- * HttpOnly, Secure, SameSite cookies in production deployments.
- */
+export function getDashboardPath(user) {
+  if (!user) return '/login'
+  if (user.role === 'ADMIN') return '/admin/dashboard'
+  if (user.role === 'WORKSPACE_OWNER') return '/workspace/dashboard'
+  if (user.role === 'EMPLOYEE') {
+    return user.must_change_password ? '/employee/change-password' : '/employee/dashboard'
+  }
+  return '/login'
+}
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
 
-  useEffect(() => {
+  const refreshUser = useCallback(async () => {
     const token = localStorage.getItem('token')
     if (!token) {
+      setUser(null)
       setLoading(false)
-      return
+      return null
     }
-
-    let isMounted = true
-    getCurrentUser()
-      .then((res) => {
-        if (isMounted) {
-          setUser(res.data)
-          localStorage.setItem('user', JSON.stringify(res.data))
-        }
-      })
-      .catch(() => {
-        localStorage.removeItem('token')
-        localStorage.removeItem('user')
-        if (isMounted) setUser(null)
-      })
-      .finally(() => {
-        if (isMounted) setLoading(false)
-      })
-
-    return () => {
-      isMounted = false
+    try {
+      const res = await getCurrentUser()
+      setUser(res.data)
+      localStorage.setItem('user', JSON.stringify(res.data))
+      return res.data
+    } catch {
+      localStorage.removeItem('token')
+      localStorage.removeItem('user')
+      setUser(null)
+      return null
+    } finally {
+      setLoading(false)
     }
   }, [])
 
-  const signIn = async (email, password, rememberMe = false) => {
-    const res = await apiSignIn({ email, password, remember_me: rememberMe })
-    localStorage.setItem('token', res.data.access_token)
-    localStorage.setItem('user', JSON.stringify(res.data.user))
-    setUser(res.data.user)
-    return res.data
+  useEffect(() => {
+    refreshUser()
+  }, [refreshUser])
+
+  const _handleAuthSuccess = (data) => {
+    localStorage.setItem('token', data.access_token)
+    localStorage.setItem('user', JSON.stringify(data.user))
+    setUser(data.user)
+    return data
   }
 
-  const signUp = async (full_name, email, password, confirm_password) => {
-    const res = await apiSignUp({ full_name, email, password, confirm_password })
-    return res.data
+  const signInAdmin = async (email, password, rememberMe = false) => {
+    const res = await apiAdminLogin({ email, password, remember_me: rememberMe })
+    return _handleAuthSuccess(res.data)
+  }
+
+  const signInWorkspace = async (email, password, rememberMe = false) => {
+    const res = await apiWorkspaceLogin({ email, password, remember_me: rememberMe })
+    return _handleAuthSuccess(res.data)
+  }
+
+  const signInEmployee = async (identifier, password, rememberMe = false) => {
+    const res = await apiEmployeeLogin({ identifier, password, remember_me: rememberMe })
+    return _handleAuthSuccess(res.data)
   }
 
   const signOut = useCallback(() => {
@@ -61,7 +77,17 @@ export function AuthProvider({ children }) {
   }, [])
 
   return (
-    <AuthContext.Provider value={{ user, loading, signIn, signUp, signOut }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        loading,
+        signInAdmin,
+        signInWorkspace,
+        signInEmployee,
+        signOut,
+        refreshUser,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   )
@@ -69,8 +95,6 @@ export function AuthProvider({ children }) {
 
 export function useAuth() {
   const ctx = useContext(AuthContext)
-  if (!ctx) {
-    throw new Error('useAuth must be used within AuthProvider')
-  }
+  if (!ctx) throw new Error('useAuth must be used within AuthProvider')
   return ctx
 }

@@ -17,13 +17,17 @@ def _build_mysql_uri():
 
 
 class BaseConfig:
-    """Common configuration shared across environments."""
     SECRET_KEY = os.getenv('SECRET_KEY', '')
     JWT_SECRET_KEY = os.getenv('JWT_SECRET_KEY', '')
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(hours=24)
     JWT_REMEMBER_TOKEN_EXPIRES = timedelta(days=7)
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SQLALCHEMY_ECHO = os.getenv('SQLALCHEMY_ECHO', 'false').lower() == 'true'
+    WORKSPACE_APPROVAL_POLICY = os.getenv('WORKSPACE_APPROVAL_POLICY', 'ACTIVE')
+    TEMP_PASSWORD_TTL_HOURS = int(os.getenv('TEMP_PASSWORD_TTL_HOURS', '168'))
+    RESET_TOKEN_TTL_MINUTES = int(os.getenv('RESET_TOKEN_TTL_MINUTES', '30'))
+    LOGIN_RATE_LIMIT_MAX = int(os.getenv('LOGIN_RATE_LIMIT_MAX', '10'))
+    LOGIN_RATE_LIMIT_WINDOW = int(os.getenv('LOGIN_RATE_LIMIT_WINDOW', '60'))
     CORS_ORIGINS = [
         origin.strip()
         for origin in os.getenv('CORS_ORIGINS', 'http://localhost:5173').split(',')
@@ -46,6 +50,7 @@ class TestingConfig(BaseConfig):
     SQLALCHEMY_DATABASE_URI = 'sqlite:///:memory:'
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(hours=1)
     BCRYPT_LOG_ROUNDS = 4
+    LOGIN_RATE_LIMIT_MAX = 100
 
 
 class ProductionConfig(BaseConfig):
@@ -61,7 +66,6 @@ config_map = {
 
 
 def validate_config(app, config_name):
-    """Validate required configuration keys at startup."""
     required = ['SECRET_KEY', 'JWT_SECRET_KEY', 'SQLALCHEMY_DATABASE_URI']
     missing = [key for key in required if not app.config.get(key)]
     if config_name == 'production':

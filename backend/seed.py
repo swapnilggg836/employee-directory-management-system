@@ -1,7 +1,7 @@
 """
-Idempotent database seed script for EmployeeHub.
+Idempotent database seed script for EmployeeHub Multi-Role SaaS.
 Run manually: python seed.py
-Never invoked automatically on application startup.
+Never executed automatically on application startup.
 """
 import os
 import sys
@@ -13,9 +13,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from app import create_app
 from app.extensions import db
-from app.models.user import User
+from app.models.audit_log import AuditLog
 from app.models.department import Department
 from app.models.employee import Employee
+from app.models.organization import Organization
+from app.models.user import User
 
 DEPARTMENTS = [
     ('Engineering', 'Software engineering, architecture, and platform development'),
@@ -30,86 +32,139 @@ DEPARTMENTS = [
     ('Research and Development', 'Applied research, prototyping, and product innovation'),
 ]
 
-DEMO_EMAIL = 'demo@example.com'
-DEMO_PASSWORD = 'Demo@1234'
-DEMO_NAME = 'Demo User'
+DEMO_ADMIN_EMAIL = 'admin@employeehub.com'
+DEMO_ADMIN_PASSWORD = 'Admin@1234'
+
+DEMO_COMPANY_EMAIL = 'contact@acmetech.com'
+DEMO_OWNER_EMAIL = 'owner@acmetech.com'
+DEMO_OWNER_PASSWORD = 'Owner@1234'
+
+DEMO_EMP_PASSWORD = 'Employee@1234'
 
 SAMPLE_EMPLOYEES = [
-    ('Rahul Sharma', 'rahul.sharma@company.com', 'Software Engineer', 'Engineering', date(2024, 1, 15), True),
-    ('Priya Patel', 'priya.patel@company.com', 'HR Executive', 'Human Resources', date(2023, 6, 20), True),
-    ('Amit Verma', 'amit.verma@company.com', 'Accountant', 'Finance', date(2023, 8, 10), True),
-    ('Sneha Joshi', 'sneha.joshi@company.com', 'Marketing Specialist', 'Marketing', date(2022, 11, 5), False),
-    ('Karan Mehta', 'karan.mehta@company.com', 'Sales Executive', 'Sales', date(2024, 3, 22), True),
-    ('Neha Kulkarni', 'neha.kulkarni@company.com', 'Operations Manager', 'Operations', date(2023, 1, 30), True),
-    ('Rohan Deshmukh', 'rohan.deshmukh@company.com', 'Backend Developer', 'Engineering', date(2022, 7, 14), False),
-    ('Anjali Singh', 'anjali.singh@company.com', 'UI/UX Designer', 'Engineering', date(2024, 2, 28), True),
-    ('Vikram Shah', 'vikram.shah@company.com', 'IT Support Engineer', 'Information Technology', date(2023, 9, 15), True),
-    ('Pooja Nair', 'pooja.nair@company.com', 'Customer Support Executive', 'Customer Support', date(2023, 4, 10), False),
-    ('Suresh Kumar', 'suresh.kumar@company.com', 'Senior Software Engineer', 'Engineering', date(2021, 5, 20), True),
-    ('Deepika Gupta', 'deepika.gupta@company.com', 'Recruitment Specialist', 'Human Resources', date(2022, 9, 5), True),
-    ('Arun Krishnan', 'arun.krishnan@company.com', 'Financial Analyst', 'Finance', date(2023, 2, 14), True),
-    ('Meera Iyer', 'meera.iyer@company.com', 'Digital Marketing Manager', 'Marketing', date(2022, 4, 18), True),
-    ('Rajesh Pandey', 'rajesh.pandey@company.com', 'Business Development Manager', 'Sales', date(2021, 11, 8), True),
-    ('Sunita Reddy', 'sunita.reddy@company.com', 'Supply Chain Manager', 'Operations', date(2022, 6, 25), False),
-    ('Nikhil Jain', 'nikhil.jain@company.com', 'Network Administrator', 'Information Technology', date(2023, 7, 19), True),
-    ('Kavya Sharma', 'kavya.sharma@company.com', 'Customer Success Manager', 'Customer Support', date(2024, 1, 5), True),
-    ('Ravi Teja', 'ravi.teja@company.com', 'Executive Assistant', 'Administration', date(2023, 10, 22), True),
-    ('Bhavna Mehta', 'bhavna.mehta@company.com', 'Research Scientist', 'Research and Development', date(2022, 3, 11), True),
-    ('Sanjay Thakur', 'sanjay.thakur@company.com', 'DevOps Engineer', 'Engineering', date(2023, 11, 30), True),
-    ('Ananya Mishra', 'ananya.mishra@company.com', 'HR Manager', 'Human Resources', date(2021, 8, 15), True),
-    ('Lokesh Rao', 'lokesh.rao@company.com', 'Tax Analyst', 'Finance', date(2022, 12, 1), False),
-    ('Tanvi Kapoor', 'tanvi.kapoor@company.com', 'SEO Specialist', 'Marketing', date(2024, 4, 10), True),
-    ('Dinesh Singh', 'dinesh.singh@company.com', 'Account Executive', 'Sales', date(2023, 5, 17), True),
-    ('Rashmi Pillai', 'rashmi.pillai@company.com', 'Logistics Coordinator', 'Operations', date(2022, 8, 28), True),
-    ('Mohit Agarwal', 'mohit.agarwal@company.com', 'System Administrator', 'Information Technology', date(2021, 10, 14), False),
-    ('Nandini Roy', 'nandini.roy@company.com', 'Help Desk Analyst', 'Customer Support', date(2024, 5, 20), True),
-    ('Prakash Nair', 'prakash.nair@company.com', 'Office Manager', 'Administration', date(2023, 3, 8), True),
-    ('Kritika Sen', 'kritika.sen@company.com', 'Data Analyst', 'Research and Development', date(2022, 1, 25), True),
+    ('EMP-2026-0001', 'Rahul Sharma', 'rahul.sharma@acmetech.com', '+91-9820000001', 'Software Engineer', 'Engineering', 'Full-Time', date(2024, 1, 15), 'ACTIVE'),
+    ('EMP-2026-0002', 'Priya Patel', 'priya.patel@acmetech.com', '+91-9820000002', 'HR Executive', 'Human Resources', 'Full-Time', date(2023, 6, 20), 'ACTIVE'),
+    ('EMP-2026-0003', 'Amit Verma', 'amit.verma@acmetech.com', '+91-9820000003', 'Accountant', 'Finance', 'Full-Time', date(2023, 8, 10), 'ACTIVE'),
+    ('EMP-2026-0004', 'Sneha Joshi', 'sneha.joshi@acmetech.com', '+91-9820000004', 'Marketing Specialist', 'Marketing', 'Full-Time', date(2022, 11, 5), 'INACTIVE'),
+    ('EMP-2026-0005', 'Karan Mehta', 'karan.mehta@acmetech.com', '+91-9820000005', 'Sales Executive', 'Sales', 'Full-Time', date(2024, 3, 22), 'ACTIVE'),
+    ('EMP-2026-0006', 'Neha Kulkarni', 'neha.kulkarni@acmetech.com', '+91-9820000006', 'Operations Manager', 'Operations', 'Full-Time', date(2023, 1, 30), 'ACTIVE'),
+    ('EMP-2026-0007', 'Rohan Deshmukh', 'rohan.deshmukh@acmetech.com', '+91-9820000007', 'Backend Developer', 'Engineering', 'Contract', date(2022, 7, 14), 'INACTIVE'),
+    ('EMP-2026-0008', 'Anjali Singh', 'anjali.singh@acmetech.com', '+91-9820000008', 'UI/UX Designer', 'Engineering', 'Full-Time', date(2024, 2, 28), 'ACTIVE'),
+    ('EMP-2026-0009', 'Vikram Shah', 'vikram.shah@acmetech.com', '+91-9820000009', 'IT Support Engineer', 'Information Technology', 'Full-Time', date(2023, 9, 15), 'ACTIVE'),
+    ('EMP-2026-0010', 'Pooja Nair', 'pooja.nair@acmetech.com', '+91-9820000010', 'Customer Support Executive', 'Customer Support', 'Part-Time', date(2023, 4, 10), 'INACTIVE'),
+    ('EMP-2026-0011', 'Ravi Teja', 'ravi.teja@acmetech.com', '+91-9820000011', 'Executive Assistant', 'Administration', 'Full-Time', date(2023, 10, 22), 'ACTIVE'),
+    ('EMP-2026-0012', 'Bhavna Mehta', 'bhavna.mehta@acmetech.com', '+91-9820000012', 'Research Scientist', 'Research and Development', 'Full-Time', date(2022, 3, 11), 'ACTIVE'),
 ]
 
 
 def seed_departments(session):
     created = 0
-    for name, description in DEPARTMENTS:
+    for name, desc in DEPARTMENTS:
         if not Department.query.filter_by(name=name).first():
-            session.add(Department(name=name, description=description))
+            session.add(Department(name=name, description=desc))
             created += 1
     session.commit()
-    print(f'Departments seeded: {created} created, {len(DEPARTMENTS) - created} already existed.')
+    print(f'Departments: {created} created, {len(DEPARTMENTS) - created} existed.')
 
 
-def seed_demo_user(session):
-    user = User.query.filter_by(email=DEMO_EMAIL).first()
-    if not user:
-        user = User(full_name=DEMO_NAME, email=DEMO_EMAIL)
-        user.set_password(DEMO_PASSWORD)
-        session.add(user)
+def seed_demo_admin(session):
+    admin = User.query.filter_by(email=DEMO_ADMIN_EMAIL).first()
+    if not admin:
+        admin = User(
+            full_name='Platform System Admin',
+            email=DEMO_ADMIN_EMAIL,
+            mobile_number='+91-9800000000',
+            role='ADMIN',
+            workspace_id=None,
+            is_active=True,
+            must_change_password=False,
+            first_login_completed=True,
+        )
+        admin.set_password(DEMO_ADMIN_PASSWORD)
+        session.add(admin)
         session.commit()
-        print(f'Demo user created: {DEMO_EMAIL}')
+        print(f'Demo Admin created: {DEMO_ADMIN_EMAIL}')
     else:
-        print(f'Demo user already exists: {DEMO_EMAIL}')
-    return user
+        print(f'Demo Admin already exists: {DEMO_ADMIN_EMAIL}')
+    return admin
 
 
-def seed_employees(session, demo_user):
+def seed_demo_workspace_and_employees(session):
+    org = Organization.query.filter_by(company_email=DEMO_COMPANY_EMAIL).first()
+    if not org:
+        org = Organization(
+            company_name='Acme Technologies Pvt Ltd',
+            company_email=DEMO_COMPANY_EMAIL,
+            company_phone='+91-20-55550100',
+            industry='Information Technology',
+            website='https://acmetech.example.com',
+            address='Baner Road, Pune, Maharashtra 411045',
+            status='ACTIVE',
+        )
+        session.add(org)
+        session.flush()
+
+    owner = User.query.filter_by(email=DEMO_OWNER_EMAIL).first()
+    if not owner:
+        owner = User(
+            full_name='Swapnil Gaikwad',
+            email=DEMO_OWNER_EMAIL,
+            mobile_number='+91-9811111111',
+            role='WORKSPACE_OWNER',
+            workspace_id=org.id,
+            is_active=True,
+            must_change_password=False,
+            first_login_completed=True,
+        )
+        owner.set_password(DEMO_OWNER_PASSWORD)
+        session.add(owner)
+        session.flush()
+        session.add(AuditLog(
+            user_id=owner.id,
+            workspace_id=org.id,
+            action='WORKSPACE_REGISTERED',
+            entity_type='Organization',
+            entity_id=org.id,
+            description=f'Workspace "{org.company_name}" seeded with owner {owner.email}',
+        ))
+
     dept_map = {d.name: d.id for d in Department.query.all()}
     created = 0
-    for name, email, job_title, dept_name, joining_date, is_active in SAMPLE_EMPLOYEES:
-        if not Employee.query.filter_by(user_id=demo_user.id, email=email).first():
-            dept_id = dept_map.get(dept_name)
-            if dept_id:
-                session.add(Employee(
-                    user_id=demo_user.id,
-                    department_id=dept_id,
-                    name=name,
-                    email=email,
-                    job_title=job_title,
-                    joining_date=joining_date,
-                    is_active=is_active,
-                ))
-                created += 1
+    for code, name, email, mobile, title, dept_name, emp_type, join_date, status in SAMPLE_EMPLOYEES:
+        if Employee.query.filter_by(employee_code=code).first() or User.query.filter_by(email=email).first():
+            continue
+
+        emp_user = User(
+            full_name=name,
+            email=email,
+            mobile_number=mobile,
+            role='EMPLOYEE',
+            workspace_id=org.id,
+            is_active=True,
+            must_change_password=False,
+            first_login_completed=True,
+        )
+        emp_user.set_password(DEMO_EMP_PASSWORD)
+        session.add(emp_user)
+        session.flush()
+
+        session.add(Employee(
+            employee_code=code,
+            user_id=emp_user.id,
+            workspace_id=org.id,
+            department_id=dept_map[dept_name],
+            full_name=name,
+            email=email,
+            mobile_number=mobile,
+            job_title=title,
+            employee_type=emp_type,
+            joining_date=join_date,
+            employment_status=status,
+        ))
+        created += 1
+
     session.commit()
-    print(f'Employees seeded: {created} created, {len(SAMPLE_EMPLOYEES) - created} already existed.')
+    print(f'Demo Workspace employees: {created} created, {len(SAMPLE_EMPLOYEES) - created} existed.')
 
 
 def run_seed():
@@ -117,9 +172,12 @@ def run_seed():
     with app.app_context():
         db.create_all()
         seed_departments(db.session)
-        demo_user = seed_demo_user(db.session)
-        seed_employees(db.session, demo_user)
-        print(f'Seed complete! Demo login: {DEMO_EMAIL} / {DEMO_PASSWORD}')
+        seed_demo_admin(db.session)
+        seed_demo_workspace_and_employees(db.session)
+        print('Seed complete!')
+        print(f'  Admin Login:           {DEMO_ADMIN_EMAIL} / {DEMO_ADMIN_PASSWORD}')
+        print(f'  Workspace Owner Login: {DEMO_OWNER_EMAIL} / {DEMO_OWNER_PASSWORD}')
+        print(f'  Employee Login:        rahul.sharma@acmetech.com (or EMP-2026-0001) / {DEMO_EMP_PASSWORD}')
 
 
 if __name__ == '__main__':

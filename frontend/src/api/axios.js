@@ -21,12 +21,24 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    const status = error.response?.status
+    const code = error.response?.data?.fields?.code
+    const path = window.location.pathname
+
+    if (status === 401) {
       localStorage.removeItem('token')
       localStorage.removeItem('user')
-      const path = window.location.pathname
-      if (!path.includes('/signin') && !path.includes('/signup')) {
-        window.location.assign('/signin')
+      const isAuthPage =
+        path.includes('/login') ||
+        path.includes('/signup') ||
+        path.includes('/forgot-password') ||
+        path.includes('/reset-password')
+      if (!isAuthPage) {
+        window.location.assign('/login')
+      }
+    } else if (status === 403 && (code === 'ACCOUNT_SUSPENDED' || code === 'WORKSPACE_SUSPENDED')) {
+      if (!path.includes('/suspended') && !path.includes('/login')) {
+        window.location.assign('/suspended')
       }
     }
     return Promise.reject(error)

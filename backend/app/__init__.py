@@ -1,7 +1,8 @@
-"""Application factory for EmployeeHub backend."""
+"""Application factory for EmployeeHub Multi-Role SaaS backend."""
 from flask import Flask
+from .cli import register_cli_commands
 from .config import config_map, validate_config
-from .extensions import db, migrate, jwt, bcrypt, cors
+from .extensions import bcrypt, cors, db, jwt, migrate
 from .utils.errors import register_error_handlers
 
 
@@ -27,18 +28,23 @@ def create_app(config_name='development'):
 
     from . import models  # noqa: F401
 
+    from .routes.admin import admin_bp
     from .routes.auth import auth_bp
-    from .routes.employees import employees_bp
     from .routes.departments import departments_bp
+    from .routes.employee_portal import employee_portal_bp
+    from .routes.workspace import workspace_bp
 
     app.register_blueprint(auth_bp, url_prefix='/api/auth')
-    app.register_blueprint(employees_bp, url_prefix='/api/employees')
     app.register_blueprint(departments_bp, url_prefix='/api/departments')
+    app.register_blueprint(workspace_bp, url_prefix='/api/workspace')
+    app.register_blueprint(admin_bp, url_prefix='/api/admin')
+    app.register_blueprint(employee_portal_bp, url_prefix='/api/employee')
 
     register_error_handlers(app, db, jwt)
+    register_cli_commands(app)
 
     @app.route('/api/health', methods=['GET'])
     def health_check():
-        return {'status': 'ok', 'service': 'EmployeeHub API'}, 200
+        return {'status': 'ok', 'service': 'EmployeeHub Multi-Role SaaS API'}, 200
 
     return app

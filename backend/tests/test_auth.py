@@ -1,117 +1,107 @@
-"""Authentication and authorization tests."""
-from tests.conftest import register_user, login_user, auth_headers
+"""Tests for three-portal auth, CLI admin bootstrap, wrong-portal errors, and password reset."""
+from datetime import datetime, timedelta, timezone
+from app.extensions import db
+from app.models.password_reset_token import PasswordResetToken
+from tests.conftest import (
+    add_employee,
+    auth_headers,
+    create_admin_account,
+    login_admin,
+    login_employee,
+    login_workspace,
+    register_workspace,
+)
 
 
-def test_signup_success(client):
-    res = register_user(client, full_name='Swapnil Gaikwad', email='Swapnil@Example.com')
-    assert res.status_code == 201
-    data = res.get_json()
-    assert data['user']['email'] == 'swapnil@example.com'
-    assert data['user']['full_name'] == 'Swapnil Gaikwad'
-    assert 'password_hash' not in data['user']
-
-
-def test_signup_missing_full_name(client):
+def test_public_signup_is_disabled(client):
     res = client.post('/api/auth/signup', json={
-        'email': 'a@example.com',
-        'password': 'Password1',
-        'confirm_password': 'Password1',
+        'full_name': 'Rogue', 'email': 'rogue@test.com', 'password': 'Password1'
     })
-    assert res.status_code == 422
-    data = res.get_json()
-    assert data['error'] == 'Validation failed'
-    assert 'full_name' in data['fields']
+    assert res.status_code == 403
 
 
-def test_signup_invalid_email(client):
-    res = client.post('/api/auth/signup', json={
-        'full_name': 'Swapnil',
-        'email': 'invalid-email',
-        'password': 'Password1',
-        'confirm_password': 'Password1',
-    })
-    assert res.status_code == 422
-    assert 'email' in res.get_json()['fields']
+def test_cli_create_admin_command(app, client):
+    runner = app.test_cli_runner()
+    result = runner.invoke(
+        args=[
+            'create-admin',
+            '--full-name', 'CLI Admin',
+            '--email', 'cliadmin@test.com',
+            '--password', 'CliAdmin123',
+        ]
+    )
+    assert result.exit_code == 0
+    assert 'System Admin created successfully' in result.output
 
-
-def test_signup_weak_password_short(client):
-    res = client.post('/api/auth/signup', json={
-        'full_name': 'Swapnil',
-        'email': 'b@example.com',
-        'password': 'Ab1',
-        'confirm_password': 'Ab1',
-    })
-    assert res.status_code == 422
-    assert 'password' in res.get_json()['fields']
-
-
-def test_signup_weak_password_missing_number(client):
-    res = client.post('/api/auth/signup', json={
-        'full_name': 'Swapnil',
-        'email': 'c@example.com',
-        'password': 'PasswordOnly',
-        'confirm_password': 'PasswordOnly',
-    })
-    assert res.status_code == 422
-    assert 'password' in res.get_json()['fields']
-
-
-def test_signup_password_mismatch(client):
-    res = client.post('/api/auth/signup', json={
-        'full_name': 'Swapnil',
-        'email': 'd@example.com',
-        'password': 'Password1',
-        'confirm_password': 'Password2',
-    })
-    assert res.status_code == 422
-    assert 'confirm_password' in res.get_json()['fields']
-
-
-def test_signup_duplicate_email(client):
-    register_user(client, email='dup@example.com')
-    res = register_user(client, email='DUP@example.com')
-    assert res.status_code == 409
-
-
-def test_signin_success(client):
-    register_user(client, full_name='Swapnil', email='swapnil@example.com', password='Password1')
-    res = client.post('/api/auth/signin', json={
-        'email': 'swapnil@example.com',
-        'password': 'Password1',
-    })
+    res = login_admin(client, email='cliadmin@test.com', password='CliAdmin123')
     assert res.status_code == 200
-    data = res.get_json()
-    assert 'access_token' in data
-    assert data['user']['email'] == 'swapnil@example.com'
+    assert res.get_json()['user']['role'] == 'ADMIN'
 
 
-def test_signin_incorrect_password(client):
-    register_user(client, email='user@example.com', password='Password1')
-    res = client.post('/api/auth/signin', json={
-        'email': 'user@example.com',
-        'password': 'WrongPassword1',
-    })
-    assert res.status_code == 401
+def test_wrong_portal_login_rejected(app, client):
+    create_admin_account(app)
+    register_workspace(client)
+    owner_token = login_workspace(client).get_json()['access_token']
+    emp_res = add_employee(client, owner_token).get_json()
+    emp_email = emp_res['employee']['email']
+    emp_pw = emp_res['onboarding']['temporary_password']
+
+    # Workspace owner cannot use Admin or Employee portals
+    assert login_admin(client, email='owner@alpha.com', password='OwnerPassword1').status_code == 403
+    assert login_employee(client, 'owner@alpha.com', 'OwnerPassword1').status_code == 403
+
+    # Employee cannot use Admin or Workspace portals
+    assert login_admin(client, email=emp_email, password=emp_pw).status_code == 403
+    assert login_workspace(client, email=emp_email, password=emp_pw).status_code == 403
+
+    # Admin cannot use Workspace or Employee portals
+    assert login_workspace(client, email='admin@test.com', password='AdminPassword1').status_code == 403
+    assert login_employee(client, 'admin@test.com', 'AdminPassword1').status_code == 403
 
 
-def test_signin_missing_credentials(client):
-    res = client.post('/api/auth/signin', json={})
-    assert res.status_code == 422
-    assert 'fields' in res.get_json()
-
-
-def test_protected_endpoint_without_jwt(client):
+def test_invalid_jwt_and_missing_jwt(client):
     assert client.get('/api/auth/me').status_code == 401
-    assert client.get('/api/departments').status_code == 401
-    assert client.get('/api/employees').status_code == 401
+    assert client.get('/api/admin/stats', headers=auth_headers('not-a-valid-jwt')).status_code == 401
+    assert client.get('/api/workspace/stats').status_code == 401
+    assert client.get('/api/employee/dashboard').status_code == 401
 
 
-def test_current_user_endpoint(client):
-    register_user(client, full_name='Swapnil Gaikwad', email='me@example.com')
-    token = login_user(client, email='me@example.com')
-    res = client.get('/api/auth/me', headers=auth_headers(token))
-    assert res.status_code == 200
-    data = res.get_json()
-    assert data['email'] == 'me@example.com'
-    assert data['full_name'] == 'Swapnil Gaikwad'
-    assert 'password_hash' not in data
+def test_forgot_and_reset_password_flow_and_expiration(app, client):
+    register_workspace(client)
+
+    forgot = client.post('/api/auth/forgot-password', json={'email': 'owner@alpha.com'})
+    assert forgot.status_code == 200
+    token = forgot.get_json()['dev_reset_token']
+
+    reset = client.post('/api/auth/reset-password', json={
+        'token': token,
+        'new_password': 'NewOwnerPassword1',
+        'confirm_password': 'NewOwnerPassword1',
+    })
+    assert reset.status_code == 200
+
+    # Reuse of consumed token fails
+    reuse = client.post('/api/auth/reset-password', json={
+        'token': token,
+        'new_password': 'AnotherPassword1',
+        'confirm_password': 'AnotherPassword1',
+    })
+    assert reuse.status_code == 400
+
+    # New password works
+    assert login_workspace(client, email='owner@alpha.com', password='NewOwnerPassword1').status_code == 200
+
+    # Expired token rejected
+    forgot2 = client.post('/api/auth/forgot-password', json={'email': 'owner@alpha.com'})
+    expired_token = forgot2.get_json()['dev_reset_token']
+    with app.app_context():
+        rec = PasswordResetToken.query.order_by(PasswordResetToken.id.desc()).first()
+        rec.expires_at = datetime.now(timezone.utc) - timedelta(minutes=5)
+        db.session.commit()
+
+    exp_res = client.post('/api/auth/reset-password', json={
+        'token': expired_token,
+        'new_password': 'ExpiredAttempt1',
+        'confirm_password': 'ExpiredAttempt1',
+    })
+    assert exp_res.status_code == 400
