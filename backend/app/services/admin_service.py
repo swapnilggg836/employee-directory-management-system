@@ -79,6 +79,15 @@ class AdminService:
         active_emp_count = Employee.query.filter_by(
             workspace_id=org.id, employment_status='ACTIVE'
         ).count()
+        inactive_emp_count = emp_count - active_emp_count
+        dept_counts = (
+            db.session.query(Department.name, func.count(Employee.id))
+            .join(Employee, Employee.department_id == Department.id)
+            .filter(Employee.workspace_id == org.id)
+            .group_by(Department.id, Department.name)
+            .order_by(Department.name.asc())
+            .all()
+        )
         logs = (
             AuditLog.query.filter_by(workspace_id=org.id)
             .order_by(AuditLog.created_at.desc())
@@ -89,6 +98,10 @@ class AdminService:
         data['owner'] = owner.to_dict() if owner else None
         data['employee_count'] = emp_count
         data['active_employee_count'] = active_emp_count
+        data['inactive_employee_count'] = inactive_emp_count
+        data['department_counts'] = [
+            {'department': name, 'count': count} for name, count in dept_counts
+        ]
         data['recent_logs'] = [l.to_dict() for l in logs]
         return data
 
@@ -169,35 +182,6 @@ class AdminService:
         )
         db.session.commit()
         return target, None, None
-
-    @staticmethod
-    def list_platform_employees(search=None, workspace_id=None, department_id=None,
-                                page=1, per_page=10):
-        query = Employee.query
-        if search:
-            term = f'%{search.lower()}%'
-            query = query.filter(
-                db.or_(
-                    func.lower(Employee.full_name).like(term),
-                    func.lower(Employee.email).like(term),
-                    func.lower(Employee.employee_code).like(term),
-                )
-            )
-        if workspace_id:
-            query = query.filter_by(workspace_id=workspace_id)
-        if department_id:
-            query = query.filter_by(department_id=department_id)
-
-        pagination = query.order_by(Employee.created_at.desc()).paginate(
-            page=page, per_page=per_page, error_out=False
-        )
-        return {
-            'items': [e.to_dict() for e in pagination.items],
-            'page': pagination.page,
-            'per_page': pagination.per_page,
-            'total': pagination.total,
-            'total_pages': pagination.pages,
-        }
 
     @staticmethod
     def create_department(actor_user_id, name, description=None):

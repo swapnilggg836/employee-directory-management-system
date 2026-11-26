@@ -26,7 +26,6 @@ const NAV_CONFIG = {
     { to: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { to: '/admin/workspaces', label: 'Workspaces', icon: Building2 },
     { to: '/admin/users', label: 'Workspace Owners', icon: UserCheck },
-    { to: '/admin/employees', label: 'Employees', icon: Users },
     { to: '/admin/departments', label: 'Departments', icon: Building2 },
     { to: '/admin/audit-logs', label: 'Activity Logs', icon: Activity },
     { to: '/admin/settings', label: 'Settings', icon: Settings },

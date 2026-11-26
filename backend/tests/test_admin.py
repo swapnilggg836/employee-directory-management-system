@@ -75,16 +75,27 @@ def test_admin_department_management_and_delete_protection(app, client):
     assert deleted.status_code == 204
 
 
-def test_admin_audit_logs_and_platform_employees_overview(app, client):
+def test_admin_audit_logs_and_workspace_counts_only_no_employee_pii(app, client):
     create_admin_account(app)
     register_workspace(client)
     owner_token = login_workspace(client).get_json()['access_token']
     add_employee(client, owner_token)
 
     admin_token = login_admin(client).get_json()['access_token']
-    emps = client.get('/api/admin/employees', headers=auth_headers(admin_token))
-    assert emps.status_code == 200
-    assert emps.get_json()['total'] == 1
+
+    # Admin sees workspace metadata & aggregate employee counts only
+    ws_id = client.get('/api/admin/workspaces', headers=auth_headers(admin_token)).get_json()['items'][0]['id']
+    ws_detail = client.get(f'/api/admin/workspaces/{ws_id}', headers=auth_headers(admin_token))
+    assert ws_detail.status_code == 200
+    detail_json = ws_detail.get_json()
+    assert detail_json['employee_count'] == 1
+    assert detail_json['active_employee_count'] == 1
+    assert detail_json['inactive_employee_count'] == 0
+    assert detail_json['department_counts'] == [{'department': 'Engineering', 'count': 1}]
+
+    # Admin cannot inspect individual private employee records
+    assert client.get('/api/admin/employees', headers=auth_headers(admin_token)).status_code == 404
+    assert client.get('/api/workspace/employees', headers=auth_headers(admin_token)).status_code == 403
 
     logs = client.get('/api/admin/audit-logs', headers=auth_headers(admin_token))
     assert logs.status_code == 200

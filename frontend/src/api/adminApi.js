@@ -8,7 +8,6 @@ export const updateWorkspaceStatus = (id, status) =>
 export const getWorkspaceOwners = (params) => api.get('/admin/users', { params })
 export const updateUserStatus = (id, is_active) =>
   api.patch(`/admin/users/${id}/status`, { is_active })
-export const getPlatformEmployees = (params) => api.get('/admin/employees', { params })
 export const createDepartment = (data) => api.post('/admin/departments', data)
 export const updateDepartment = (id, data) => api.put(`/admin/departments/${id}`, data)
 export const deleteDepartment = (id) => api.delete(`/admin/departments/${id}`)

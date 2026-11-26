@@ -73,9 +73,30 @@ export default function AdminWorkspaceDetails() {
             <div className="detail-item"><div><span className="detail-label">Phone</span><span className="detail-value">{ws.company_phone}</span></div></div>
             <div className="detail-item"><div><span className="detail-label">Website</span><span className="detail-value">{ws.website || '—'}</span></div></div>
             <div className="detail-item"><div><span className="detail-label">Address</span><span className="detail-value">{ws.address}</span></div></div>
-            <div className="detail-item"><div><span className="detail-label">Employees</span><span className="detail-value">{ws.employee_count} total ({ws.active_employee_count} active)</span></div></div>
+            <div className="detail-item"><div><span className="detail-label">Employee Count</span><span className="detail-value">{ws.employee_count} total ({ws.active_employee_count} active, {ws.inactive_employee_count} inactive)</span></div></div>
             <div className="detail-item"><div><span className="detail-label">Owner</span><span className="detail-value">{ws.owner?.full_name} ({ws.owner?.email})</span></div></div>
             <div className="detail-item"><div><span className="detail-label">Registered</span><span className="detail-value">{formatDateTime(ws.created_at)}</span></div></div>
+          </div>
+        </div>
+
+        <div className="directory-section">
+          <div className="directory-header">
+            <div>
+              <h3 className="section-title">Department Headcount Summary</h3>
+              <p className="section-subtitle">Aggregate counts only — private employee records belong exclusively to the workspace</p>
+            </div>
+          </div>
+          <div style={{ padding: '1rem 1.5rem', display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+            {(ws.department_counts || []).length === 0 ? (
+              <p className="text-muted">No employees added to this workspace yet.</p>
+            ) : (
+              ws.department_counts.map((d) => (
+                <div key={d.department} className="department-item">
+                  <span className="department-item-name">{d.department}</span>
+                  <strong>{d.count} employee(s)</strong>
+                </div>
+              ))
+            )}
           </div>
         </div>
       </div>

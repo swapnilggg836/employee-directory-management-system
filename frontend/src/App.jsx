@@ -18,7 +18,6 @@ import AdminDashboard from './pages/admin/AdminDashboard'
 import AdminWorkspaces from './pages/admin/AdminWorkspaces'
 import AdminWorkspaceDetails from './pages/admin/AdminWorkspaceDetails'
 import AdminUsers from './pages/admin/AdminUsers'
-import AdminEmployees from './pages/admin/AdminEmployees'
 import AdminDepartments from './pages/admin/AdminDepartments'
 import AdminAuditLogs from './pages/admin/AdminAuditLogs'
 import AdminSettings from './pages/admin/AdminSettings'
@@ -78,7 +77,6 @@ export default function App() {
           <Route path="/admin/workspaces" element={<AdminWorkspaces />} />
           <Route path="/admin/workspaces/:id" element={<AdminWorkspaceDetails />} />
           <Route path="/admin/users" element={<AdminUsers />} />
-          <Route path="/admin/employees" element={<AdminEmployees />} />
           <Route path="/admin/departments" element={<AdminDepartments />} />
           <Route path="/admin/audit-logs" element={<AdminAuditLogs />} />
           <Route path="/admin/settings" element={<AdminSettings />} />

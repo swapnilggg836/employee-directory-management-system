@@ -225,7 +225,7 @@ class EmployeeService:
                 entity_id=employee.id,
                 user_id=actor_user_id,
                 workspace_id=workspace_id,
-                description=f'Created employee {emp_code} ({employee.email}) with auto-generated login account',
+                description=f'Created employee {emp_code} with auto-generated login account',
             )
             db.session.commit()
 

@@ -94,19 +94,6 @@ def update_user_status(user_id):
     return jsonify(user.to_dict()), 200
 
 
-@admin_bp.route('/employees', methods=['GET'])
-@role_required('ADMIN')
-def list_platform_employees():
-    search = request.args.get('search', '').strip() or None
-    workspace_id = request.args.get('workspace_id', type=int)
-    department_id = request.args.get('department_id', type=int)
-    page = max(1, request.args.get('page', default=1, type=int) or 1)
-    per_page = min(100, max(1, request.args.get('per_page', default=10, type=int) or 10))
-    return jsonify(
-        AdminService.list_platform_employees(search, workspace_id, department_id, page, per_page)
-    ), 200
-
-
 @admin_bp.route('/departments', methods=['POST'])
 @role_required('ADMIN')
 def create_department():

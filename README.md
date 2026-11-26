@@ -6,7 +6,7 @@ EmployeeHub is a multi-tenant, role-based Employee Management SaaS platform supp
 
 | Role | Portal Route | Account Creation | Capabilities |
 | :--- | :--- | :--- | :--- |
-| **System Admin** (`ADMIN`) | `/admin/login` | `flask create-admin` CLI only (no public signup) | Platform analytics, workspace activation/suspension, owner management, read-only employee overview, shared department CRUD, audit logs |
+| **System Admin** (`ADMIN`) | `/admin/login` | `flask create-admin` CLI only (no public signup) | Platform analytics, workspace activation/suspension & aggregate employee counts, owner management, shared department CRUD, audit logs (no access to private employee details) |
 | **Workspace Owner** (`WORKSPACE_OWNER`) | `/workspace/login` | Public company registration (`/workspace/signup`) | Isolated company workspace, employee CRUD, automatic `EMP-YYYY-XXXX` ID & account generation, login suspension/reset, reports, CSV export |
 | **Employee** (`EMPLOYEE`) | `/employee/login` | Auto-generated when Workspace Owner adds an employee | Sign in with email or `EMP-YYYY-XXXX`, mandatory first-login password change, view job/department details, edit permitted personal fields |
 
@@ -123,7 +123,7 @@ npm run dev
 | Group | Endpoints |
 | :--- | :--- |
 | **Auth** | `POST /api/auth/admin/login`, `POST /api/auth/workspace/login`, `POST /api/auth/employee/login`, `GET /api/auth/me`, `POST /api/auth/change-password`, `POST /api/auth/forgot-password`, `POST /api/auth/reset-password` |
-| **System Admin** | `GET /api/admin/stats`, `GET /api/admin/workspaces`, `PATCH /api/admin/workspaces/:id/status`, `GET /api/admin/users`, `PATCH /api/admin/users/:id/status`, `GET /api/admin/employees`, `POST/PUT/DELETE /api/admin/departments`, `GET /api/admin/audit-logs`, `GET/PATCH /api/admin/settings` |
+| **System Admin** | `GET /api/admin/stats`, `GET /api/admin/workspaces`, `GET /api/admin/workspaces/:id`, `PATCH /api/admin/workspaces/:id/status`, `GET /api/admin/users`, `PATCH /api/admin/users/:id/status`, `POST/PUT/DELETE /api/admin/departments`, `GET /api/admin/audit-logs`, `GET/PATCH /api/admin/settings` |
 | **Workspace Owner** | `POST /api/workspace/signup`, `GET /api/workspace/stats`, `GET/POST/PUT/PATCH/DELETE /api/workspace/employees`, `GET /api/workspace/employees/export`, `GET /api/workspace/accounts`, `PATCH /api/workspace/accounts/:user_id/status`, `POST /api/workspace/accounts/:user_id/reset-password`, `GET /api/workspace/reports`, `GET/PUT /api/workspace/settings`, `GET/PUT /api/workspace/profile` |
 | **Employee** | `GET /api/employee/dashboard`, `GET/PUT /api/employee/profile`, `GET /api/employee/department` |
 
